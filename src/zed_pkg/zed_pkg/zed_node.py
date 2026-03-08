@@ -3,6 +3,9 @@ from rclpy.node import Node
 from sensor_msgs.msg import Image
 from cv_bridge import CvBridge
 import pyzed.sl as sl
+import datetime
+import os
+import cv2
 
 class ZedNode(Node):
     def __init__(self):
@@ -16,8 +19,8 @@ class ZedNode(Node):
 
         self.zed = sl.Camera()
         init_params = sl.InitParameters()
-        init_params.camera_resolution = sl.RESOLUTION.HD720
-        init_params.camera_fps = 15
+        init_params.camera_resolution = sl.RESOLUTION.HD1080
+        init_params.camera_fps = 30
         self.get_logger().info(f'Serial number: {serial}')
         if serial != 0:
             init_params.set_from_serial_number(serial)
@@ -34,6 +37,9 @@ class ZedNode(Node):
         if self.zed.grab() == sl.ERROR_CODE.SUCCESS:
             self.zed.retrieve_image(self.left_image, sl.VIEW.LEFT)
             self.zed.retrieve_image(self.right_image, sl.VIEW.RIGHT)
+             # Convert to ROS Image messages
+            left_cv = self.left_image.get_data()[:, :, :3]
+            right_cv = self.right_image.get_data()[:, :, :3]
 
             left_msg = self.bridge.cv2_to_imgmsg(
                 self.left_image.get_data()[:, :, :3], encoding='bgr8')
@@ -46,6 +52,18 @@ class ZedNode(Node):
             right_msg.header.stamp = self.get_clock().now().to_msg()
             right_msg.header.frame_id = 'zed_right_camera'
             self.pub_right.publish(right_msg)
+            
+            # timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+            # save_dir = "saved_images"
+            # os.makedirs(save_dir, exist_ok=True)
+
+            # left_filename = os.path.join(save_dir, f"left_{timestamp}.png")
+            # right_filename = os.path.join(save_dir, f"right_{timestamp}.png")
+
+            # cv2.imwrite(left_filename, left_cv)
+            # cv2.imwrite(right_filename, right_cv)
+
+            # self.get_logger().info(f"Saved images: {left_filename}, {right_filename}")
 
 def main():
     rclpy.init()
